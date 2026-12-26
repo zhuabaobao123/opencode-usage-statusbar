@@ -1,0 +1,7 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "usage-statusbar"
+name = "用量状态栏"
+version = "2.4.0"
+contract = "1.22"
+description = "底部状态栏：速度、Token/缓存命中、本对话总耗时/已计时轮次与上下文占用（点击可查看已用/窗口/剩余）；输入区上方模型状态胶囊可查看供应商与模型信息。"
+entry = "init.js"

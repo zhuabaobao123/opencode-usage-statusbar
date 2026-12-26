@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "opencode-usage-statusbar",
+  "version": "2.4.0",
+  "description": "Codex++-style usage status bar for OpenCode Desktop: speed, tokens/cache hit, total duration, and context usage pills with detail popovers, plus a model status pill above the composer.",
+  "license": "MIT",
+  "author": "zhuabaobao123",
+  "homepage": "https://github.com/zhuabaobao123/opencode-usage-statusbar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhuabaobao123/opencode-usage-statusbar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zhuabaobao123/opencode-usage-statusbar/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-desktop",
+    "usage",
+    "statusbar",
+    "tokens",
+    "context"
+  ],
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "gui",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}
