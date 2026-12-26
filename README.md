@@ -45,13 +45,7 @@ opencode plugin add github:zhuabaobao123/opencode-usage-statusbar#main
 }
 ```
 
-### 方式二：从 npm 安装
-
-```sh
-opencode plugin add opencode-usage-statusbar@latest
-```
-
-### 方式三：本地目录
+### 方式二：本地目录
 
 把 `gui/` 里的 `plugin.toml`、`init.js`、`icons/` 复制到 OpenCode 全局插件目录下的任意文件夹，例如：
 
