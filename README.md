@@ -29,7 +29,13 @@
 
 要求 **OpenCode Desktop 2.6+**（插件目标 contract `1.22`，已在 2.6.7 上验证；插件界面为简体中文）。
 
-### 方式一：从 GitHub 安装（跟随 main 分支自动更新）
+### 方式一：从 npm 安装（推荐）
+
+```sh
+opencode plugin add opencode-usage-statusbar@latest
+```
+
+### 方式二：从 GitHub 安装（跟随 main 分支自动更新）
 
 ```sh
 opencode plugin add github:zhuabaobao123/opencode-usage-statusbar#main
@@ -45,7 +51,7 @@ opencode plugin add github:zhuabaobao123/opencode-usage-statusbar#main
 }
 ```
 
-### 方式二：本地目录
+### 方式三：本地目录
 
 把 `gui/` 里的 `plugin.toml`、`init.js`、`icons/` 复制到 OpenCode 全局插件目录下的任意文件夹，例如：
 
@@ -82,7 +88,13 @@ gui/
 
 `opencode-usage-statusbar` is a GUI plugin for OpenCode Desktop 2.6+ that adds Codex++-style usage pills to the bottom status bar (speed, tokens/cache hit, total duration, context usage) with click-to-open detail popovers, plus a model status pill above the composer. The UI text is Simplified Chinese.
 
-Install from GitHub:
+Install from npm:
+
+```sh
+opencode plugin add opencode-usage-statusbar@latest
+```
+
+Or install from GitHub:
 
 ```sh
 opencode plugin add github:zhuabaobao123/opencode-usage-statusbar#main
