@@ -581,6 +581,7 @@ module.exports = plugin.defineWindow((ctx) => {
       }
     }
     return {
+      id: typeof message.id === "string" ? message.id : "",
       type: message.type,
       created: timeOpt(message, "created"),
       completed: timeOpt(message, "completed"),
@@ -601,8 +602,15 @@ module.exports = plugin.defineWindow((ctx) => {
     let seconds = 0;
     let rounds = 0;
     let requests = 0;
+    let lastTerminalId = "";
+    let lastUsedId = "";
     for (let i = 0; i < chrono.length; i++) {
-      if (chrono[i].used) requests++;
+      const item = chrono[i];
+      if (item.used) {
+        requests++;
+        if (item.id) lastUsedId = item.id;
+      }
+      if (item.type === "assistant" && isTerminalAssistant(item) && item.id) lastTerminalId = item.id;
     }
     function countSegment(segment) {
       let input = null;
@@ -669,7 +677,71 @@ module.exports = plugin.defineWindow((ctx) => {
       }
       countSegment(segment);
     }
-    return { seconds, rounds, requests };
+    return { seconds, rounds, requests, terminalId: lastTerminalId, lastUsedId };
+  }
+
+  // Adds the in-flight (or just-finished but not yet rescanned) turn to the completed totals,
+  // and counts assistant requests that arrived after the last full-history scan.
+  function currentDuration(newest, nowMs, busy) {
+    const base = durationStats;
+    if (!base) return null;
+    let addSeconds = 0;
+    let addRounds = 0;
+    const scan = scanTurn(newest);
+    if (scan.sawInput && scan.start >= 0) {
+      const inputCreated = timeOpt(newest[scan.start], "created");
+      if (inputCreated != null) {
+        let terminal = null;
+        for (let i = 0; i < scan.start; i++) {
+          const message = newest[i];
+          if (message && message.type === "assistant" && isTerminalAssistant(message)) {
+            terminal = message;
+            break;
+          }
+        }
+        let endMs = null;
+        if (terminal) {
+          const terminalId = typeof terminal.id === "string" ? terminal.id : "";
+          if (terminalId !== base.terminalId) {
+            const completed = timeOpt(terminal, "completed");
+            if (completed != null) endMs = completed;
+            else if (busy) endMs = Math.max(nowMs, inputCreated);
+          }
+        } else if (busy) {
+          endMs = Math.max(nowMs, inputCreated);
+        }
+        if (endMs != null) {
+          addSeconds = Math.floor(Math.max(0, endMs - inputCreated) / 1000);
+          addRounds = 1;
+        }
+      }
+    }
+    let addRequests = 0;
+    const lastId = base.lastUsedId || "";
+    let limit = newest.length;
+    if (lastId) {
+      let found = -1;
+      for (let i = 0; i < newest.length; i++) {
+        const message = newest[i];
+        if (message && message.type === "assistant" && message.id === lastId) {
+          found = i;
+          break;
+        }
+      }
+      limit = found;
+    }
+    for (let i = 0; i < limit; i++) {
+      const message = newest[i];
+      if (!message || message.type !== "assistant") continue;
+      const usage = usageOf(message);
+      if (!usage) continue;
+      if (usage.input + usage.output + usage.reasoning + usage.cacheRead + usage.cacheWrite > 0) addRequests++;
+    }
+    return {
+      seconds: base.seconds + addSeconds,
+      rounds: base.rounds + addRounds,
+      requests: base.requests + addRequests,
+    };
   }
 
   function formatChineseDuration(seconds) {
@@ -726,7 +798,13 @@ module.exports = plugin.defineWindow((ctx) => {
       if (failed || cursor) return;
       if (disposed) return;
       const stats = computeTotalDuration(projected);
-      const result = { terminalId, seconds: stats.seconds, rounds: stats.rounds, requests: stats.requests };
+      const result = {
+        terminalId: stats.terminalId,
+        lastUsedId: stats.lastUsedId,
+        seconds: stats.seconds,
+        rounds: stats.rounds,
+        requests: stats.requests,
+      };
       durationCache.set(sessionId, result);
       while (durationCache.size > 24) {
         const oldest = durationCache.keys().next().value;
@@ -1287,8 +1365,7 @@ module.exports = plugin.defineWindow((ctx) => {
     return view.Memo("usage-requests-popover", version, () => buildRequestsCard(themeColors(), nowMs, busy));
   }
 
-  function buildDurationCard(c) {
-    const stats = durationStats;
+  function buildDurationCard(c, stats) {
     const durationText = stats ? formatChineseDuration(stats.seconds) : "\u2014";
     const roundsText = stats ? String(stats.rounds) : "\u2014";
     const requestsText = stats ? String(stats.requests) : "\u2014";
@@ -1304,15 +1381,17 @@ module.exports = plugin.defineWindow((ctx) => {
     if (disposed) return null;
     const sid = currentSessionId || (Sessions.Routed() && Sessions.Routed().id) || "";
     if (!sid) return null;
+    const session = Sessions.Get(sid);
+    const live = currentDuration(newestMessages, now(), isBusy(session));
     const version = [
       "usage-duration-popover",
       sid,
       changed.Version(),
-      durationStats ? durationStats.seconds : -1,
-      durationStats ? durationStats.rounds : -1,
-      durationStats ? durationStats.requests : -1,
+      live ? live.seconds : -1,
+      live ? live.rounds : -1,
+      live ? live.requests : -1,
     ].join(":");
-    return view.Memo("usage-duration-popover", version, () => buildDurationCard(themeColors()));
+    return view.Memo("usage-duration-popover", version, () => buildDurationCard(themeColors(), live));
   }
 
   function modelHeaderRow(busy, statusText) {
@@ -1451,6 +1530,7 @@ module.exports = plugin.defineWindow((ctx) => {
     if (!session) return null;
     const busy = isBusy(session);
     const nowMs = now();
+    const liveDuration = currentDuration(newestMessages, nowMs, busy);
     const version = [
       "statusbar",
       sessionId,
@@ -1463,8 +1543,9 @@ module.exports = plugin.defineWindow((ctx) => {
       activePill,
       state.speedTab,
       state.tokenTab,
-      durationStats ? durationStats.seconds : -1,
-      durationStats ? durationStats.rounds : -1,
+      liveDuration ? liveDuration.seconds : -1,
+      liveDuration ? liveDuration.rounds : -1,
+      liveDuration ? liveDuration.requests : -1,
     ].join(":");
     return view.Memo("usage-statusbar", version, () => {
       const c = themeColors();
@@ -1481,7 +1562,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const tokenText = totals.has
         ? formatTokens(totals.total) + " tok · 缓存命中 " + formatHit(totals.hit)
         : "\u2014 tok · 缓存命中 \u2014";
-      const durationText = durationStats ? formatChineseDuration(durationStats.seconds) : "\u2014";
+      const durationText = liveDuration ? formatChineseDuration(liveDuration.seconds) : "\u2014";
       const totalDurationText = "总耗时 " + durationText;
       const contextPercent = info.percent == null ? "\u2014%" : info.percent + "%";
       const contextLimit = info.limit > 0 ? formatTokens(info.limit) : "\u2014";
@@ -1511,7 +1592,7 @@ module.exports = plugin.defineWindow((ctx) => {
           c,
           "clock",
           totalDurationText,
-          "本对话总耗时：每轮用时取整到秒后相加，不含轮次间空闲；点击查看已计时轮次与请求次数",
+          "本对话总耗时：每轮用时取整到秒后相加，进行中的轮次实时计时，不含轮次间空闲；点击查看已计时轮次与请求次数",
           () => togglePill("duration"),
         ),
         pillTrigger(
