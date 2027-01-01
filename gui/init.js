@@ -952,7 +952,7 @@ module.exports = plugin.defineWindow((ctx) => {
   function scheduleFetch(sessionId) {
     const sid = sessionId || currentSessionId;
     if (disposed || !sid) return;
-    const minGap = 600;
+    const minGap = 1000;
     const wait = Math.max(0, minGap - (now() - lastFetchAt));
     if (wait > 0) {
       if (fetchTimer == null) {
@@ -970,7 +970,7 @@ module.exports = plugin.defineWindow((ctx) => {
   function ensureTick() {
     if (disposed || tickTimer != null) return;
     if (lastBusy) {
-      tickTimer = task.delay(0.5, tick);
+      tickTimer = task.delay(1, tick);
     }
   }
 
@@ -998,7 +998,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function scheduleRefresh() {
     if (disposed) return;
-    const wait = Math.max(0, 300 - (now() - lastRefreshAt));
+    const wait = Math.max(0, 1000 - (now() - lastRefreshAt));
     if (wait <= 0) {
       refreshNow();
       return;
@@ -1116,7 +1116,6 @@ module.exports = plugin.defineWindow((ctx) => {
     "session.updated",
     "session.idle",
     "message.updated",
-    "message.part.updated",
   ];
   for (let i = 0; i < eventNames.length; i++) {
     Server.OnEvent(eventNames[i]).Connect(scheduleRefresh);
@@ -1162,10 +1161,18 @@ module.exports = plugin.defineWindow((ctx) => {
     };
   }
 
-  function headerRow(iconName, title, rightText) {
+  // Context usage colors: normal (success), >=70% warning, >=90% danger.
+  function contextColors(percent) {
+    if (percent == null) return { icon: "icon-base", text: "text-muted", tone: "neutral" };
+    if (percent >= 90) return { icon: "status-danger", text: "status-danger", tone: "danger" };
+    if (percent >= 70) return { icon: "status-warning", text: "status-warning", tone: "warning" };
+    return { icon: "status-success", text: "text-muted", tone: "success" };
+  }
+
+  function headerRow(iconName, title, rightText, iconColor, rightColor) {
     return ui.row({ w: "full", align: "center", justify: "between", gap: 8 }, [
       ui.row({ gap: 6, align: "center" }, [
-        ui.icon(iconName, { size: 14, color: "text-chrome" }),
+        ui.icon(iconName, { size: 14, color: iconColor || "text-chrome" }),
         ui.text(title, {
           size: 13,
           weight: "semibold",
@@ -1181,7 +1188,7 @@ module.exports = plugin.defineWindow((ctx) => {
         weight: "semibold",
         lineHeight: 16,
         tracking: -0.04,
-        color: "text-chrome",
+        color: rightColor || "text-chrome",
         tabular: true,
         noWrap: true,
         shrink: false,
@@ -1231,10 +1238,55 @@ module.exports = plugin.defineWindow((ctx) => {
     );
   }
 
-  function tabBox(items, value, onChange) {
-    return ui.box({ w: "full", mt: 10, mb: 10 }, [
-      ui.tabs({ w: "full", items, value, variant: "pill", size: "normal", onChange }),
-    ]);
+  function tabBox(c, items, value, onChange) {
+    const tabWidth = (100 / items.length).toFixed(4) + "%";
+    return ui.box(
+      {
+        w: "full",
+        mt: 10,
+        mb: 10,
+        p: 2,
+        radius: 8,
+        fill: c.pillFill,
+        border: c.pillBorder,
+        borderWidth: 1,
+      },
+      [
+        ui.row(
+          { w: "full", gap: 0, align: "center" },
+          items.map((item) => {
+            const active = item.id === value;
+            return ui.row(
+              {
+                key: item.id,
+                role: "tab",
+                label: item.label,
+                w: tabWidth,
+                grow: 1,
+                h: 28,
+                radius: 6,
+                align: "center",
+                justify: "center",
+                fill: active ? "accent-subtle" : undefined,
+                hover: active ? undefined : "surface-hover",
+                press: active ? undefined : "surface-press",
+                hoverTransition: "instant",
+                onPress: () => onChange({ value: item.id }),
+              },
+              [
+                ui.text(item.label, {
+                  size: 12,
+                  weight: active ? "semibold" : "medium",
+                  lineHeight: 16,
+                  color: active ? "text-chrome" : "text-muted",
+                  noWrap: true,
+                }),
+              ],
+            );
+          }),
+        ),
+      ],
+    );
   }
 
   function dividerBox(c) {
@@ -1267,9 +1319,9 @@ module.exports = plugin.defineWindow((ctx) => {
       { id: "turn", label: "本轮对话" },
     ];
     return card(c, [
-      headerRow("gauge", "会话统计", rightText),
+      headerRow("gauge", "会话统计", rightText, "accent"),
       dividerBox(c),
-      tabBox(items, state.speedTab, (event) => {
+      tabBox(c, items, state.speedTab, (event) => {
         const value = event && typeof event.value === "string" ? event.value : "";
         if ((value === "live" || value === "turn") && state.speedTab !== value) {
           state.speedTab = value;
@@ -1310,9 +1362,9 @@ module.exports = plugin.defineWindow((ctx) => {
       { id: "session", label: "整个会话" },
     ];
     return card(c, [
-      headerRow("database", "最近请求", rightText),
+      headerRow("database", "最近请求", rightText, "status-info"),
       dividerBox(c),
-      tabBox(items, state.tokenTab, (event) => {
+      tabBox(c, items, state.tokenTab, (event) => {
         const value = event && typeof event.value === "string" ? event.value : "";
         if (
           (value === "request" || value === "turn" || value === "session") &&
@@ -1370,7 +1422,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const roundsText = stats ? String(stats.rounds) : "\u2014";
     const requestsText = stats ? String(stats.requests) : "\u2014";
     return card(c, [
-      headerRow("clock", "本对话总耗时", durationText),
+      headerRow("clock", "本对话总耗时", durationText, "status-warning"),
       dividerBox(c),
       metricRow("已计时轮次", roundsText),
       metricRow("请求次数", requestsText),
@@ -1451,7 +1503,7 @@ module.exports = plugin.defineWindow((ctx) => {
     return view.Memo("usage-model-popover", version, () => buildModelCard(themeColors(), status, busy));
   }
 
-  function pillTrigger(anchorKey, open, c, iconName, text, help, onPress) {
+  function pillTrigger(anchorKey, open, c, iconName, text, help, onPress, iconColor, textColor) {
     return ui.row(
       {
         key: anchorKey,
@@ -1474,12 +1526,12 @@ module.exports = plugin.defineWindow((ctx) => {
         onPress,
       },
       [
-        ui.icon(iconName, { size: 13, color: "text-muted" }),
+        ui.icon(iconName, { size: 13, color: iconColor || "text-muted" }),
         ui.text(text, {
           size: 12,
           weight: "medium",
           lineHeight: 16,
-          color: "text-muted",
+          color: textColor || "text-muted",
           tabular: true,
           noWrap: true,
           shrink: false,
@@ -1489,14 +1541,29 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function buildContextCard(c, info) {
+    const colors = contextColors(info.percent);
     const percentText = info.percent == null ? "\u2014" : info.percent + "%";
     const usedText = info.hasUsage ? formatCount(info.total) + " tok" : "\u2014";
     const limitText = info.limit > 0 ? formatTokens(info.limit) + " tok" : "\u2014";
     const remainText =
       info.hasUsage && info.limit > 0 ? formatCount(Math.max(0, info.limit - info.total)) + " tok" : "\u2014";
+    const showBar = info.hasUsage && info.limit > 0;
+    const percentColor = colors.tone === "success" ? "text-chrome" : colors.text;
     return card(c, [
-      headerRow("circle", "上下文占用", percentText),
+      headerRow("circle", "上下文占用", percentText, colors.icon, percentColor),
       dividerBox(c),
+      ...(showBar
+        ? [
+            ui.box({ w: "full", mt: 10, mb: 4 }, [
+              ui.progressBar({
+                w: "full",
+                value: Math.min(Math.max(0, info.total), info.limit),
+                max: info.limit,
+                tone: colors.tone,
+              }),
+            ]),
+          ]
+        : []),
       metricRow("已用", usedText),
       metricRow("窗口", limitText),
       metricRow("剩余", remainText),
@@ -1567,6 +1634,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const contextPercent = info.percent == null ? "\u2014%" : info.percent + "%";
       const contextLimit = info.limit > 0 ? formatTokens(info.limit) : "\u2014";
       const contextText = contextPercent + " · " + contextLimit;
+      const ctxColors = contextColors(info.percent);
       return ui.row({ w: "full", gap: 8, align: "center", justify: "center", wrap: true, px: 2, py: 2 }, [
         pillTrigger(
           PILL_SPEED,
@@ -1576,6 +1644,7 @@ module.exports = plugin.defineWindow((ctx) => {
           formatSpeed(speedValue),
           "点击查看会话统计（实时 / 本轮对话）",
           () => togglePill("speed"),
+          "accent",
         ),
         pillTrigger(
           PILL_REQUESTS,
@@ -1585,6 +1654,7 @@ module.exports = plugin.defineWindow((ctx) => {
           tokenText,
           "点击查看最近请求、本轮对话和整个会话的 token 明细",
           () => togglePill("requests"),
+          "status-info",
         ),
         pillTrigger(
           PILL_DURATION,
@@ -1594,6 +1664,7 @@ module.exports = plugin.defineWindow((ctx) => {
           totalDurationText,
           "本对话总耗时：每轮用时取整到秒后相加，进行中的轮次实时计时，不含轮次间空闲；点击查看已计时轮次与请求次数",
           () => togglePill("duration"),
+          "status-warning",
         ),
         pillTrigger(
           PILL_CONTEXT,
@@ -1603,6 +1674,8 @@ module.exports = plugin.defineWindow((ctx) => {
           contextText,
           "点击查看上下文占用（已用 / 窗口 / 剩余 token）",
           () => togglePill("context"),
+          ctxColors.icon,
+          ctxColors.text,
         ),
       ]);
     });

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "opencode-usage-statusbar",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "description": "Codex++-style usage status bar for OpenCode Desktop: speed, tokens/cache hit, total duration, and context usage pills with detail popovers, plus a model status pill above the composer.",
   "license": "MIT",
   "author": "zhuabaobao123",

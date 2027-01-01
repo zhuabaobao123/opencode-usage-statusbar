@@ -17,6 +17,12 @@
 
 - 模型状态胶囊：`正在生成 <模型> · Ns` / `空闲`，点击查看「模型状态」（供应商名称、模型名称、接入端点、分组倍率、当前余额；其中接入端点、分组倍率、当前余额暂显示 `--`）。
 
+### 外观
+
+- 胶囊图标按类别使用主题语义色：速度（强调色）、Token（信息色）、总耗时（警示色）；上下文按占用率变色：正常为绿色、≥70% 为橙色、≥90% 为红色，上下文文字同步变色。
+- 弹窗标题图标与对应胶囊同色；上下文弹窗带有占用进度条（颜色随阈值变化）；弹窗内的切换条等宽铺满整行。
+- 生成中的状态与实时数字约每秒刷新一次。
+
 ### 口径说明
 
 - 状态栏上的速度胶囊跟随「会话统计」里选中的标签；Token 胶囊跟随「最近请求」里选中的标签。
@@ -27,7 +33,7 @@
 
 ## 安装
 
-要求 **OpenCode Desktop 2.6+**（插件目标 contract `1.22`，已在 2.6.7 上验证；插件界面为简体中文）。
+要求 **OpenCode Desktop 2.6+**（插件目标 contract `1.22`，已在 2.6.7 与 2.7.0 上验证；插件界面为简体中文）。
 
 ### 方式一：从 npm 安装（推荐）
 
@@ -86,7 +92,7 @@ gui/
 
 ## English
 
-`opencode-usage-statusbar` is a GUI plugin for OpenCode Desktop 2.6+ that adds Codex++-style usage pills to the bottom status bar (speed, tokens/cache hit, total duration, context usage) with click-to-open detail popovers, plus a model status pill above the composer. The UI text is Simplified Chinese.
+`opencode-usage-statusbar` is a GUI plugin for OpenCode Desktop 2.6+ that adds Codex++-style usage pills to the bottom status bar (speed, tokens/cache hit, total duration, context usage) with click-to-open detail popovers, plus a model status pill above the composer. The UI text is Simplified Chinese. Pills and popover titles use theme-aware status colors, the context popover shows a usage bar with warning/danger thresholds, and the popover tabs fill the full width.
 
 Install from npm:
 
